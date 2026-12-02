@@ -2080,7 +2080,7 @@ def get_sc_coords(input_csv='WP2_multi_sc_catalog - WP2_multi_sc_event_list_draf
     return df
 
 
-def get_sep_angle(input_csv='WP2_multi_sc_catalog - WP2_multi_sc_event_list_draft.csv', output_csv=False, default_vsw=400.0):
+def get_sep_angle(input_csv='SOLER_SEP_catalog_PyOnset - WP2_multi_sc_event_list_draft.csv', output_csv=False, default_vsw=400.0):
     """
     Obtains separation angle (and all other Solar-MACH info) for datetime defined in Solar-MACH link and flare location from DataFrame
 
@@ -2101,33 +2101,40 @@ def get_sep_angle(input_csv='WP2_multi_sc_catalog - WP2_multi_sc_event_list_draf
     df = get_sep_angle(output_csv='new_sc_coords.csv')
     """
     from solarmach import SolarMACH
-    df = pd.read_csv(input_csv)
-    # loop over all rows:
-    for row in tqdm(range(len(df))):
-        ds = df.loc[row]  # get pd.Series of single row
-        if type(ds['flare date (yyyy-mm-dd)']) is str and type(ds['flare time (HH:MM:SS)']) is str:
-            datetime = dt.datetime.strptime(ds['flare date (yyyy-mm-dd)'] + ds['flare time (HH:MM:SS)'], '%Y-%m-%d%H:%M:%S')
-            # use L1 coords for SOHO/Wind:
-            if ds['Observer'] == 'L1 (SOHO/Wind)':
-                # body_list = ['SEMB-L1']
-                body_list = ['Wind']
-            else:
-                body_list = [ds['Observer']]
+    from collections import defaultdict
+    import resource
+    import time
+    resource.setrlimit(resource.RLIMIT_NOFILE, (65536, resource.RLIM_INFINITY))
+    df = pd.read_csv(input_csv, dtype=object)
 
-            if not np.isnan(ds['flare Carrington longitude']):
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore", FutureWarning)
-                    sm = SolarMACH(date=datetime,
-                                body_list=body_list,
-                                reference_long=ds['flare Carrington longitude'],
-                                reference_lat=ds['flare Carrington latitude'],
-                                coord_sys='Carrington',
-                                default_vsw=default_vsw)
-                sep_angle = sm.coord_table["Longitudinal separation between body's magnetic footpoint and reference_long"].values  # TODO: Edit typo when fixed in solarmach -- DONE 2024/02/22
-                if len(sep_angle) == 1:
-                    df.loc[row, "Longitudinal separation between SC magnetic footpoint and flare"] = np.round(sep_angle[0], 0).astype(int)
-                else:
-                    print('Something is wrong...')
+    # group rows by flare parameters - same event shares same flare time and location
+    event_to_rows = defaultdict(list)
+    for row in range(len(df)):
+        ds = df.loc[row]
+        if type(ds['flare date (yyyy-mm-dd)']) is str and type(ds['flare time (HH:MM:SS)']) is str and pd.notna(ds['flare Carrington longitude']):
+            key = (ds['flare date (yyyy-mm-dd)'], ds['flare time (HH:MM:SS)'], ds['flare Carrington longitude'], ds['flare Carrington latitude'])
+            event_to_rows[key].append(row)
+
+    for (flare_date, flare_time_str, flare_long, flare_lat), rows in tqdm(event_to_rows.items()):
+        datetime = dt.datetime.strptime(flare_date + flare_time_str, '%Y-%m-%d%H:%M:%S')
+        body_list = []
+        for row in rows:
+            obs = df.loc[row, 'Observer']
+            body_list.append('Wind' if obs == 'L1 (SOHO/Wind)' else obs)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", FutureWarning)
+            sm = SolarMACH(date=datetime,
+                           body_list=body_list,
+                           reference_long=float(flare_long),
+                           reference_lat=float(flare_lat),
+                           coord_sys='Carrington',
+                           default_vsw=default_vsw)
+        for row, body in zip(rows, body_list):
+            sep = sm.coord_table.loc[sm.coord_table['Spacecraft/Body'] == body, "Longitudinal separation between body's magnetic footpoint and reference_long"].values
+            if len(sep) == 1:
+                df.loc[row, "Longitudinal separation between SC magnetic footpoint and flare"] = np.round(sep[0], 0).astype(int)
+            else:
+                print('Something is wrong...')
 
     if output_csv:
         df.to_csv(output_csv, index=False)
@@ -2203,6 +2210,62 @@ def get_sc_coords_old(input_csv='WP2_multi_sc_catalog - WP2_multi_sc_event_list_
         df.to_csv(output_csv, index=False)
         print('Note that the format of some columns might have changed in the new csv file! To avoid this copy only the new columns from it, and paste them into your original spreadsheet.')
     sunpy.log.setLevel(ori_level)
+    return df
+
+
+def get_sep_angle_old(input_csv='SOLER_SEP_catalog_PyOnset - WP2_multi_sc_event_list_draft.csv', output_csv=False, default_vsw=400.0):
+    """
+    Obtains separation angle (and all other Solar-MACH info) for datetime defined in Solar-MACH link and flare location from DataFrame
+
+    Parameters
+    ----------
+    input_csv : string
+        File name of csv file to read in. If not a full path, file is expected in the working directory.
+    output_csv : boolean or string (optional)
+        File name of new csv file to save. If not a full path, file is saved in the working directory.
+
+    Returns
+    -------
+    df: pd.DataFrame
+        Updated DataFrame with obtained spacecraft coordinates
+
+    Example
+    -------
+    df = get_sep_angle_old(output_csv='new_sc_coords.csv')
+    """
+    from solarmach import SolarMACH
+    df = pd.read_csv(input_csv, dtype=object)  # CHANGED
+    # loop over all rows:
+    for row in tqdm(range(len(df))):
+        ds = df.loc[row]  # get pd.Series of single row
+        if type(ds['flare date (yyyy-mm-dd)']) is str and type(ds['flare time (HH:MM:SS)']) is str:
+            datetime = dt.datetime.strptime(ds['flare date (yyyy-mm-dd)'] + ds['flare time (HH:MM:SS)'], '%Y-%m-%d%H:%M:%S')
+            # use L1 coords for SOHO/Wind:
+            if ds['Observer'] == 'L1 (SOHO/Wind)':
+                # body_list = ['SEMB-L1']
+                body_list = ['Wind']
+            else:
+                body_list = [ds['Observer']]
+
+            if pd.notna(ds['flare Carrington longitude']):  # CHANGED: np.isnan fails on object dtype, pd.notna works for both
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", FutureWarning)
+                    sm = SolarMACH(date=datetime,
+                                body_list=body_list,
+                                reference_long=float(ds['flare Carrington longitude']),  # CHANGED: cast to float for SolarMACH
+                                reference_lat=float(ds['flare Carrington latitude']),  # CHANGED
+                                coord_sys='Carrington',
+                                default_vsw=default_vsw)
+                sep_angle = sm.coord_table["Longitudinal separation between body's magnetic footpoint and reference_long"].values
+                if len(sep_angle) == 1:
+                    df.loc[row, "Longitudinal separation between SC magnetic footpoint and flare"] = np.round(sep_angle[0], 0).astype(int)
+                else:
+                    print('Something is wrong...')
+
+    if output_csv:
+        df.to_csv(output_csv, index=False)
+        print('')
+        print('Note that the format of some columns might have changed in the new csv file! To avoid this copy only the new columns from it, and paste them into your original spreadsheet.')
     return df
 
 
