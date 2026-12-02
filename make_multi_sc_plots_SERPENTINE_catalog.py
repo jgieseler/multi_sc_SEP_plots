@@ -2486,6 +2486,10 @@ def update_soler_catalogue(input_csv='SOLER_SEP_catalog_PyOnset - WP2_multi_sc_e
     _ = calc_inf_inj_time_soler(input_csv=output_csv.split('.')[-2]+'_1.csv', output_csv=output_csv.split('.')[-2]+'_2.csv', sw=sw, clean_df=clean_df, round_minutes=round_minutes)
     print("Running step 3/3: Converting PSP peak count-rates to fluxes...")
     df = convert_psp_soler(input_csv=output_csv.split('.')[-2]+'_2.csv', output_csv=output_csv, clean_df=clean_df, events='default')
+    if 'Longitudinal separation between SC magnetic footpoint and flare' in df.columns:
+        print("Removing column 'Longitudinal separation between SC magnetic footpoint and flare' as it should not be in the public catalogue for now!")
+        df.drop(columns='Longitudinal separation between SC magnetic footpoint and flare', inplace=True)
+    print("Calculate 'Longitudinal separation between SC magnetic footpoint and flare' by running get_sep_angle() on the updated catalogue if needed.")
     return df
 
 
