@@ -2233,6 +2233,8 @@ def get_sep_angle_old(input_csv='SOLER_SEP_catalog_PyOnset - WP2_multi_sc_event_
     -------
     df = get_sep_angle_old(output_csv='new_sc_coords.csv')
     """
+    import resource
+    resource.setrlimit(resource.RLIMIT_NOFILE, (65536, resource.RLIM_INFINITY))
     from solarmach import SolarMACH
     df = pd.read_csv(input_csv, dtype=object)  # CHANGED
     # loop over all rows:
