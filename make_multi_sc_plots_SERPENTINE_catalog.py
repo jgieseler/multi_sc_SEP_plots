@@ -2132,7 +2132,7 @@ def get_sep_angle(input_csv='SOLER_SEP_catalog_PyOnset - WP2_multi_sc_event_list
         for row, body in zip(rows, body_list):
             sep = sm.coord_table.loc[sm.coord_table['Spacecraft/Body'] == body, "Longitudinal separation between body's magnetic footpoint and reference_long"].values
             if len(sep) == 1:
-                df.loc[row, "Longitudinal separation between SC magnetic footpoint and flare"] = np.round(sep[0], 0).astype(int)
+                df.loc[row, "Longitudinal separation between SC magnetic footpoint and flare"] = int(np.round(sep[0], 0))  # CHANGED: int() instead of .astype(int) to avoid .0 in csv
             else:
                 print('Something is wrong...')
 
