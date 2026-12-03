@@ -2082,7 +2082,7 @@ def get_sc_coords(input_csv='WP2_multi_sc_catalog - WP2_multi_sc_event_list_draf
 
 def get_sep_angle(input_csv='SOLER_SEP_catalog_PyOnset - WP2_multi_sc_event_list_draft.csv', output_csv=False, default_vsw=400.0):
     """
-    Obtains separation angle (and all other Solar-MACH info) for datetime defined in Solar-MACH link and flare location from DataFrame
+    Obtains separation angle (and all other Solar-MACH info) for flare datetime and flare location from DataFrame
 
     Parameters
     ----------
@@ -2132,10 +2132,12 @@ def get_sep_angle(input_csv='SOLER_SEP_catalog_PyOnset - WP2_multi_sc_event_list
         for row, body in zip(rows, body_list):
             sep = sm.coord_table.loc[sm.coord_table['Spacecraft/Body'] == body, "Longitudinal separation between body's magnetic footpoint and reference_long"].values
             if len(sep) == 1:
-                df.loc[row, "Longitudinal separation between SC magnetic footpoint and flare"] = int(np.round(sep[0], 0))  # CHANGED: int() instead of .astype(int) to avoid .0 in csv
+                df.loc[row, "Longitudinal separation between SC magnetic footpoint and flare"] = np.round(sep[0], 0).astype(int)
             else:
-                print('Something is wrong...')
-
+                exception = f"Row {row}: Could not find separation angle for body {body} at flare time {datetime}."
+                print(exception)
+                raise ValueError(exception)
+    df['Longitudinal separation between SC magnetic footpoint and flare'] = df['Longitudinal separation between SC magnetic footpoint and flare'].astype(pd.Int64Dtype())
     if output_csv:
         df.to_csv(output_csv, index=False)
         print('')
@@ -2215,7 +2217,7 @@ def get_sc_coords_old(input_csv='WP2_multi_sc_catalog - WP2_multi_sc_event_list_
 
 def get_sep_angle_old(input_csv='SOLER_SEP_catalog_PyOnset - WP2_multi_sc_event_list_draft.csv', output_csv=False, default_vsw=400.0):
     """
-    Obtains separation angle (and all other Solar-MACH info) for datetime defined in Solar-MACH link and flare location from DataFrame
+    Obtains separation angle (and all other Solar-MACH info) for flare datetime and flare location from DataFrame
 
     Parameters
     ----------
