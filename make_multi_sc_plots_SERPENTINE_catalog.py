@@ -2073,6 +2073,9 @@ def get_sc_coords(input_csv='WP2_multi_sc_catalog - WP2_multi_sc_event_list_draf
     # END NEW
     df['S/C Carrington longitude (deg)'] = df['S/C Carrington longitude (deg)'].astype(pd.Int64Dtype())
     df['S/C Carrington latitude (deg)'] = df['S/C Carrington latitude (deg)'].astype(pd.Int64Dtype())
+    if 'NOT PUBLIC: Longitudinal separation between SC magnetic footpoint and flare' in df.columns:
+        print("Removing column 'NOT PUBLIC: Longitudinal separation between SC magnetic footpoint and flare' as it should not be in the public catalogue for now!")
+        df.drop(columns='NOT PUBLIC: Longitudinal separation between SC magnetic footpoint and flare', inplace=True)
     if output_csv:
         df.to_csv(output_csv, index=False)
         print('Note that the format of some columns might have changed in the new csv file! To avoid this copy only the new columns from it, and paste them into your original spreadsheet.')
@@ -2488,10 +2491,8 @@ def update_soler_catalogue(input_csv='SOLER_SEP_catalog_PyOnset - WP2_multi_sc_e
     _ = calc_inf_inj_time_soler(input_csv=output_csv.split('.')[-2]+'_1.csv', output_csv=output_csv.split('.')[-2]+'_2.csv', sw=sw, clean_df=clean_df, round_minutes=round_minutes)
     print("Running step 3/3: Converting PSP peak count-rates to fluxes...")
     df = convert_psp_soler(input_csv=output_csv.split('.')[-2]+'_2.csv', output_csv=output_csv, clean_df=clean_df, events='default')
-    if 'Longitudinal separation between SC magnetic footpoint and flare' in df.columns:
-        print("Removing column 'Longitudinal separation between SC magnetic footpoint and flare' as it should not be in the public catalogue for now!")
-        df.drop(columns='Longitudinal separation between SC magnetic footpoint and flare', inplace=True)
-    print("Calculate 'Longitudinal separation between SC magnetic footpoint and flare' by running get_sep_angle() on the updated catalogue if needed.")
+
+    print("Calculate 'NOT PUBLIC: Longitudinal separation between SC magnetic footpoint and flare' by running get_sep_angle() on the updated catalogue if needed.")
     return df
 
 
